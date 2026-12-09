@@ -1,11 +1,12 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { IoSend } from "react-icons/io5";
 import DraftEditor from "./DraftEditor";
-import { ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
+import { toast } from "react-toastify";
 import { baseUrl } from "../../variable";
 
 const EmailForm = () => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     to: "",
     subject: "Application for Frontend Developer Position - Arshad Qadri",
@@ -51,8 +52,12 @@ const EmailForm = () => {
 
       const result = await res.json();
       if (res.ok) {
-        toast.success("Email sent successfully!");
+        toast.success(result.message || "Emails sent successfully!");
+        if (result.failedCount) {
+          toast.warning(`${result.failedCount} email${result.failedCount === 1 ? "" : "s"} failed.`);
+        }
         setFormData({ ...formData, to: "" });
+        setTimeout(() => navigate("/dashboard"), 1000);
       } else {
         toast.error(`Failed: ${result.message}`);
       }
@@ -67,39 +72,29 @@ const EmailForm = () => {
 
   return (
     <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4 ">
-      <ToastContainer position="top-center" autoClose={3000} />
       <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-[1200px]">
-        <div className="flex justify-end items-center">
-          {" "}
-          <button
-            className="px-4 py-1 bg-blue-500 text-white rounded mb-2 cursor-pointer float-right"
-            onClick={() => {
-              localStorage.removeItem("token");
-              window.location.reload();
-            }}
-          >
-            Logout
-          </button>
-        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
             <div>
               <label
-                htmlFor="email"
+                htmlFor="recipients"
                 className="block mb-1 font-medium text-gray-700"
               >
-                Recipient Email
+                Recipient Emails
               </label>
               <input
-                type="email"
+                type="text"
                 name="to"
-                placeholder="Recipient Email"
+                placeholder="email1@example.com, email2@example.com"
                 onChange={handleChange}
                 required
-                className="w-full border border-gray-300 rounded-lg p-3"
+                className="w-full rounded-lg border border-gray-300 p-3 focus:border-gray-300 focus:outline-none focus:ring-0"
                 value={formData.to}
-                id="email"
+                id="recipients"
               />
+              <p className="mt-1 text-xs text-gray-500">
+                Add multiple recipient emails separated by commas.
+              </p>
             </div>
             <div>
               <label

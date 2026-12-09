@@ -22,7 +22,7 @@ const DraftEditor = ({ value, onChange }) => {
         const parsed = JSON.parse(value);
         const contentState = convertFromRaw(parsed);
         setEditorState(EditorState.createWithContent(contentState));
-      } catch (err) {
+      } catch {
         const blocksFromHtml = htmlToDraft(value);
         const { contentBlocks, entityMap } = blocksFromHtml;
         const contentState = ContentState.createFromBlockArray(
