@@ -8,6 +8,13 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [setupPassword, setSetupPassword] = useState("");
+  const [setupPasswordConfirmation, setSetupPasswordConfirmation] = useState("");
+  const [setupToken, setSetupToken] = useState("");
+  const [showPasswordSetup, setShowPasswordSetup] = useState(false);
+  const [showSetupPassword, setShowSetupPassword] = useState(false);
+  const [showSetupConfirmation, setShowSetupConfirmation] = useState(false);
+  const [setupLoading, setSetupLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -42,9 +49,52 @@ export default function LoginPage() {
       toast.success("Logged In!");
       navigate("/dashboard", { replace: true });
     } catch (err) {
+      if (err?.code === "PASSWORD_SETUP_REQUIRED" && err?.data?.setupToken) {
+        setSetupToken(err.data.setupToken);
+        setShowPasswordSetup(true);
+        setError("");
+        return;
+      }
       setError(err?.message || "Login failed. Please try again.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handlePasswordSetup = async (e) => {
+    e.preventDefault();
+
+    if (setupPassword.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      return;
+    }
+
+    if (setupPassword !== setupPasswordConfirmation) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setSetupLoading(true);
+    setError("");
+
+    try {
+      const result = await apiRequest("/api/user/set-password", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${setupToken}` },
+        body: JSON.stringify({ password: setupPassword }),
+      });
+
+      if (!result?.token) {
+        throw new Error("Password was set, but login could not be completed.");
+      }
+
+      localStorage.setItem(TOKEN_KEY, result.token);
+      toast.success("Password set successfully!");
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setError(err?.message || "Unable to set password. Please try again.");
+    } finally {
+      setSetupLoading(false);
     }
   };
 
@@ -59,7 +109,9 @@ export default function LoginPage() {
           Sign in to your account
         </h1>
         <p className="text-sm text-gray-500 text-center mt-2">
-          Enter your credentials to continue
+          {showPasswordSetup
+            ? "Create an application password to continue"
+            : "Enter your credentials to continue"}
         </p>
 
         {error && (
@@ -68,7 +120,7 @@ export default function LoginPage() {
           </div>
         )}
 
-        <button
+        {!showPasswordSetup && <button
           type="button"
           onClick={handleGoogleLogin}
           className="mt-6 flex w-full items-center justify-center gap-3 rounded-lg border border-gray-200 bg-white py-2 font-medium text-gray-700 transition hover:bg-gray-50"
@@ -92,14 +144,63 @@ export default function LoginPage() {
             />
           </svg>
           Continue with Google
-        </button>
+        </button>}
 
-        <div className="mt-5 flex items-center gap-3 text-xs text-gray-400">
+        {!showPasswordSetup && <div className="mt-5 flex items-center gap-3 text-xs text-gray-400">
           <span className="h-px flex-1 bg-gray-200" />
           <span>OR</span>
           <span className="h-px flex-1 bg-gray-200" />
-        </div>
+        </div>}
 
+        {showPasswordSetup ? (
+          <form className="mt-6" onSubmit={handlePasswordSetup} noValidate>
+            <label className="block relative">
+              <span className="text-sm font-medium text-gray-700">New password</span>
+              <input
+                type={showSetupPassword ? "text" : "password"}
+                value={setupPassword}
+                onChange={(e) => setSetupPassword(e.target.value)}
+                className="mt-1 block w-full rounded-lg border border-gray-200 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                placeholder="At least 8 characters"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowSetupPassword((value) => !value)}
+                className="absolute right-2 top-9 text-sm text-gray-600 hover:text-gray-800"
+              >
+                {showSetupPassword ? "Hide" : "Show"}
+              </button>
+            </label>
+
+            <label className="mt-4 block relative">
+              <span className="text-sm font-medium text-gray-700">Confirm password</span>
+              <input
+                type={showSetupConfirmation ? "text" : "password"}
+                value={setupPasswordConfirmation}
+                onChange={(e) => setSetupPasswordConfirmation(e.target.value)}
+                className="mt-1 block w-full rounded-lg border border-gray-200 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                placeholder="Re-enter your password"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowSetupConfirmation((value) => !value)}
+                className="absolute right-2 top-9 text-sm text-gray-600 hover:text-gray-800"
+              >
+                {showSetupConfirmation ? "Hide" : "Show"}
+              </button>
+            </label>
+
+            <button
+              type="submit"
+              disabled={setupLoading}
+              className="mt-6 w-full cursor-pointer rounded-lg bg-indigo-600 py-2 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {setupLoading ? "Setting password..." : "Set password and continue"}
+            </button>
+          </form>
+        ) : (
         <form className="mt-5" onSubmit={handleSubmit} noValidate>
           <label className="block">
             <span className="text-sm font-medium text-gray-700">Email</span>
@@ -141,6 +242,7 @@ export default function LoginPage() {
             {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
+        )}
       </div>
     </div>
   );

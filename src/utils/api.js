@@ -19,7 +19,11 @@ export async function apiRequest(endpoint, options = {}) {
 
   if (!response.ok) {
     if (response.status === 401) localStorage.removeItem(TOKEN_KEY);
-    throw new Error(data.message || "Request failed");
+    const error = new Error(data.message || "Request failed");
+    error.code = data.code;
+    error.status = response.status;
+    error.data = data;
+    throw error;
   }
 
   return data;
