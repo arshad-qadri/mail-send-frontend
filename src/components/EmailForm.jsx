@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { IoSend } from "react-icons/io5";
+import { FiX } from "react-icons/fi";
 import DraftEditor from "./DraftEditor";
 import { toast } from "react-toastify";
 import { baseUrl } from "../../variable";
@@ -21,7 +22,43 @@ const EmailForm = () => {
            `,
     resume: null,
   });
+  const [recipients, setRecipients] = useState([]);
+  const [recipientInput, setRecipientInput] = useState("");
+  const [recipientError, setRecipientError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+  const addRecipientText = (value) => {
+    const values = value
+      .split(/[,;\s]+/)
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (!values.length) return;
+
+    const invalidEmail = values.find((email) => !isValidEmail(email));
+    if (invalidEmail) {
+      setRecipientError(`${invalidEmail} is not a valid email address.`);
+    } else {
+      setRecipientError("");
+    }
+
+    setRecipients((currentRecipients) => [
+      ...currentRecipients,
+      ...values.filter(
+        (email) =>
+          isValidEmail(email) && !currentRecipients.includes(email)
+      ),
+    ]);
+    setRecipientInput("");
+  };
+
+  const removeRecipient = (emailToRemove) => {
+    setRecipients((currentRecipients) =>
+      currentRecipients.filter((email) => email !== emailToRemove)
+    );
+  };
 
   const handleChange = (e) => {
     if (e.target.name === "resume") {
@@ -33,10 +70,30 @@ const EmailForm = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const pendingRecipients = recipientInput
+      .split(/[,;\s]+/)
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean);
+    const recipientList = [
+      ...new Set([...recipients, ...pendingRecipients]),
+    ];
+
+    if (!recipientList.length) {
+      setRecipientError("Add at least one recipient email.");
+      return;
+    }
+
+    const invalidEmail = recipientList.find((email) => !isValidEmail(email));
+    if (invalidEmail) {
+      setRecipientError(`${invalidEmail} is not a valid email address.`);
+      return;
+    }
+
     setLoading(true);
 
     const data = new FormData();
-    data.append("to", formData.to);
+    data.append("to", recipientList.join(","));
     data.append("subject", formData.subject);
     data.append("text", formData.text);
     data.append("resume", formData.resume);
@@ -57,6 +114,9 @@ const EmailForm = () => {
           toast.warning(`${result.failedCount} email${result.failedCount === 1 ? "" : "s"} failed.`);
         }
         setFormData({ ...formData, to: "" });
+        setRecipients([]);
+        setRecipientInput("");
+        setRecipientError("");
         setTimeout(() => navigate("/dashboard"), 1000);
       } else {
         toast.error(`Failed: ${result.message}`);
@@ -82,19 +142,66 @@ const EmailForm = () => {
               >
                 Recipient Emails
               </label>
-              <input
-                type="text"
-                name="to"
-                placeholder="email1@example.com, email2@example.com"
-                onChange={handleChange}
-                required
-                className="w-full rounded-lg border border-gray-300 p-3 focus:border-gray-300 focus:outline-none focus:ring-0"
-                value={formData.to}
-                id="recipients"
-              />
+              <div
+                className="flex min-h-[50px] w-full flex-wrap items-center gap-2 rounded-lg border border-gray-300 p-2 focus-within:border-gray-300"
+                onClick={() => document.getElementById("recipient-input")?.focus()}
+              >
+                {recipients.map((email) => (
+                  <span
+                    key={email}
+                    className="inline-flex max-w-full items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-700"
+                  >
+                    <span className="truncate">{email}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${email}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        removeRecipient(email);
+                      }}
+                      className="cursor-pointer rounded-full p-0.5 text-blue-500 hover:bg-blue-100 hover:text-blue-800"
+                    >
+                      <FiX size={15} />
+                    </button>
+                  </span>
+                ))}
+                <input
+                  type="text"
+                  id="recipient-input"
+                  value={recipientInput}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (/[,;\s]/.test(value)) {
+                      addRecipientText(value);
+                    } else {
+                      setRecipientInput(value);
+                      setRecipientError("");
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === ",") {
+                      event.preventDefault();
+                      addRecipientText(recipientInput);
+                    }
+                    if (
+                      event.key === "Backspace" &&
+                      !recipientInput &&
+                      recipients.length
+                    ) {
+                      removeRecipient(recipients[recipients.length - 1]);
+                    }
+                  }}
+                  onBlur={() => addRecipientText(recipientInput)}
+                  placeholder={recipients.length ? "Add another email" : "Enter recipient email"}
+                  className="min-w-[180px] flex-1 border-0 px-1 py-1 focus:border-0 focus:outline-none focus:ring-0"
+                />
+              </div>
               <p className="mt-1 text-xs text-gray-500">
-                Add multiple recipient emails separated by commas.
+                Press Enter, comma, or Tab after each email.
               </p>
+              {recipientError && (
+                <p className="mt-1 text-xs text-red-600">{recipientError}</p>
+              )}
             </div>
             <div>
               <label
